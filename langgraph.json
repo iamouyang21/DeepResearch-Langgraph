@@ -1,0 +1,10 @@
+{
+  "node_version": "20",
+  "dependencies": [
+    "."
+  ],
+  "graphs": {
+    "deep_research": "./src/workflow.ts:graph"
+  },
+  "env": ".env"
+}

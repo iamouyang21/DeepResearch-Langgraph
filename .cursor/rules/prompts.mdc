@@ -1,0 +1,10 @@
+---
+alwaysApply: false
+description: Prompt 文件与变量注入
+---
+# Prompt 约定
+
+- 所有模板放在 [src/prompts/*.md](mdc:src/prompts)。
+- 使用 `{{ VAR }}` 作为占位符；在处理时会自动转换为 LangChain 模板 `{VAR}`。
+- 可用变量示例：`CURRENT_TIME`、以及 `GraphAnnotation.State` 中的字段。
+- 变量注入由 [src/prompts/template.ts](mdc:src/prompts/template.ts) 负责，输出系统消息 + 现有 `state.messages`。

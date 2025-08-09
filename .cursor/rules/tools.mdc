@@ -1,0 +1,10 @@
+---
+alwaysApply: false
+description: 工具（Tools）约定与配置
+---
+# Tools 约定
+
+- 常用工具在 [src/tools/common.ts](mdc:src/tools/common.ts)。
+- `handoffToPlannerTool`：用于在协调节点将请求移交给 planner。
+- `getWebSearchTool(maxResults)`：构造 Tavily 搜索工具，域名白/黑名单来自配置 [src/config/loader.ts](mdc:src/config/loader.ts)。
+- 如需新增工具，优先在 `common.ts` 中集中管理导出，便于节点按需组合。
