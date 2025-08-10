@@ -36,10 +36,10 @@ function continueToRunningResearchTeam(state: typeof GraphAnnotation.State) {
   if (!activeStep) {
     return "planner";
   }
-  if (activeStep.stepType === "research") {
+  if (activeStep.stepType === "search") {
     return "researcher";
   }
-  if (activeStep.stepType === "processing") {
+  if (activeStep.stepType === "process") {
     return "coder";
   }
   return "planner";

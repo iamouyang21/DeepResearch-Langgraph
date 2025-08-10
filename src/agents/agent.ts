@@ -1,5 +1,6 @@
 import { StructuredTool } from "@langchain/core/tools";
 import { createReactAgent } from "@langchain/langgraph/prebuilt";
+import { Configuration } from "../config/config";
 import { GraphAnnotation } from "../graph/state";
 import { getLLm } from "../llms/llm";
 import { applyPromptTemplate } from "../prompts/template";
@@ -13,10 +14,12 @@ export async function createAgent(
     name,
     llm: getLLm(),
     tools,
-    prompt: async (state) => {
+    prompt: async (state, config) => {
+      const cfg = Configuration.fromRunnableConfig(config);
       return applyPromptTemplate(
         promptTemplate,
-        state as typeof GraphAnnotation.State
+        state as typeof GraphAnnotation.State,
+        cfg
       );
     },
   });

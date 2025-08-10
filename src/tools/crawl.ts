@@ -1,12 +1,22 @@
 import { tool } from "@langchain/core/tools";
 import z from "zod";
 
+function stripHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export const crawlTool = tool(
-  ({ url }: { url: string }) => {
+  async ({ url }: { url: string }) => {
     try {
-      const crawler = Crawler();
-      const article = crawler.crawl(url);
-      return { url: url, crawled_content: article.to_markdown() };
+      const res = await fetch(url);
+      const html = await res.text();
+      const text = stripHtml(html);
+      return { url, crawled_content: text };
     } catch (error) {
       return `Error crawling ${url}: ${error}`;
     }

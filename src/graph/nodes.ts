@@ -3,6 +3,7 @@ import { Runnable, RunnableConfig } from "@langchain/core/runnables";
 import { StructuredTool } from "@langchain/core/tools";
 import { Command, interrupt } from "@langchain/langgraph";
 import { createAgent } from "../agents/agent";
+import { Configuration, getRecursionLimit } from "../config/config";
 import { getLLm } from "../llms/llm";
 import { Plan } from "../prompts/plannerModel";
 import { applyPromptTemplate } from "../prompts/template";
@@ -13,7 +14,8 @@ export async function coordinatorNode(
   state: typeof GraphAnnotation.State,
   config: RunnableConfig
 ): Promise<Command> {
-  let messages = await applyPromptTemplate("coordinator", state);
+  const cfg = Configuration.fromRunnableConfig(config);
+  let messages = await applyPromptTemplate("coordinator", state, cfg);
 
   const llm = getLLm().bindTools([handoffToPlannerTool]);
   const res = await llm.invoke(messages);
@@ -62,7 +64,8 @@ export async function plannerNode(
   state: typeof GraphAnnotation.State,
   config: RunnableConfig
 ) {
-  let messages = await applyPromptTemplate("planner", state);
+  const cfg = Configuration.fromRunnableConfig(config);
+  let messages = await applyPromptTemplate("planner", state, cfg);
   const llm = getLLm().withStructuredOutput(Plan);
   const res = await llm.invoke(messages);
   console.log(res);
@@ -141,7 +144,9 @@ export async function researcherNode(
   state: typeof GraphAnnotation.State,
   config: RunnableConfig
 ) {
-  const tools = [await getWebSearchTool(3)];
+  const cfg = Configuration.fromRunnableConfig(config);
+  const maxResults = Number(cfg.maxSearchResults ?? 2);
+  const tools = [await getWebSearchTool(maxResults)];
   return await setupAndExecuteAgentStep(state, config, "researcher", tools);
 }
 
@@ -159,13 +164,14 @@ async function setupAndExecuteAgentStep(
   tools: StructuredTool[]
 ) {
   const agent = await createAgent(agentType, tools, agentType);
-  return await executeAgentStep(state, agent, agentType);
+  return await executeAgentStep(state, agent, agentType, config);
 }
 
 async function executeAgentStep(
   state: typeof GraphAnnotation.State,
   agent: Runnable,
-  agentName: string
+  agentName: string,
+  config: RunnableConfig
 ) {
   const currentPlan = state.currentPlan;
   const title = currentPlan.title;
@@ -209,14 +215,12 @@ async function executeAgentStep(
       name: "system",
     })
   );
-  const defaultRecursionLimit = 25;
-  const recursionLimit: number = process.env.RECURSION_LIMIT
-    ? parseInt(process.env.RECURSION_LIMIT)
-    : defaultRecursionLimit;
+  const recursionLimit = getRecursionLimit(25);
   const res = await agent.invoke(agentInput, {
     recursionLimit,
   });
-  const resContent = res.messages[res.messages.length - 1].content;
+  const resContent = (res as any).messages[(res as any).messages.length - 1]
+    .content;
   currentStep.execution_res = resContent;
   console.log(res);
   return new Command({
@@ -236,6 +240,7 @@ export async function reporterNode(
   state: typeof GraphAnnotation.State,
   config: RunnableConfig
 ) {
+  const cfg = Configuration.fromRunnableConfig(config);
   const currentPlan = state.currentPlan;
   const input = {
     messages: [
@@ -249,7 +254,8 @@ export async function reporterNode(
   };
   const invokeMessages = await applyPromptTemplate(
     "reporter",
-    input as typeof GraphAnnotation.State
+    input as typeof GraphAnnotation.State,
+    cfg
   );
   invokeMessages.push(
     new HumanMessage({
@@ -259,7 +265,7 @@ export async function reporterNode(
     })
   );
   const res = await getLLm().invoke(invokeMessages);
-  const resContent = res.content;
+  const resContent = (res as any).content;
   console.log("resContent", resContent);
   return {
     finalReport: resContent,
