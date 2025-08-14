@@ -1,4 +1,8 @@
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import {
+  AIMessage,
+  HumanMessage,
+  SystemMessage,
+} from "@langchain/core/messages";
 import { Runnable, RunnableConfig } from "@langchain/core/runnables";
 import { StructuredTool } from "@langchain/core/tools";
 import { Command, interrupt } from "@langchain/langgraph";
@@ -66,8 +70,47 @@ export async function plannerNode(
 ) {
   const cfg = Configuration.fromRunnableConfig(config);
   let messages = await applyPromptTemplate("planner", state, cfg);
-  const llm = getLLm().withStructuredOutput(Plan);
-  const res = await llm.invoke(messages);
+  const planIterations = state.planIterations ?? 0;
+
+  if (planIterations >= cfg.maxPlanIterations) {
+    return new Command({
+      goto: "reporter",
+    });
+  }
+
+  // 强约束：仅输出 JSON（camelCase）；如模型仍产出 snake_case/同义值，后续做本地规范化
+  messages.push(
+    new SystemMessage(
+      "Return ONLY a single JSON object with camelCase keys matching: { hasEnoughContext: boolean; title: string; thought: string; steps: Array<{ title: string; description: string; stepType: 'search' | 'process'; needSearch: boolean; }> }. No markdown, no code fences."
+    )
+  );
+
+  const llm = getLLm(0);
+  const response = await llm.stream(messages);
+  let fullResponse = "";
+  for await (const chunk of response) {
+    fullResponse += chunk.content;
+  }
+  console.log("ai", fullResponse);
+  const raw =
+    typeof fullResponse === "string"
+      ? fullResponse
+      : JSON.stringify(fullResponse);
+
+  let parsed: any;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    console.error("Planner model did not return JSON or json code block.");
+    return new Command({
+      goto: "__end__",
+      update: {
+        messages: [new AIMessage({ content: fullResponse })],
+      },
+    });
+  }
+
+  const res = Plan.parse(parsed);
   console.log(res);
   if (res.hasEnoughContext) {
     return new Command({
@@ -104,7 +147,7 @@ export async function humanFeedbackNode(
 ) {
   const currentPlan = state.currentPlan;
   const feedback = await interrupt("Please Review the Plan.");
-  if (feedback.includes("[EDIT_PLAN]")) {
+  if (feedback.includes("[edit_plan]")) {
     return new Command({
       goto: "planner",
       update: {
@@ -116,7 +159,7 @@ export async function humanFeedbackNode(
         ],
       },
     });
-  } else if (feedback.includes("[ACCEPTED]")) {
+  } else if (feedback.includes("[accepted]")) {
     console.log("Plan is accepted by user.");
   } else {
     throw new Error(`Interrupt value of ${feedback} is not supported.`);
@@ -197,7 +240,7 @@ async function executeAgentStep(
     completeInfo += "# Completed Research Steps\n\n";
     completedSteps.forEach((step, i) => {
       completeInfo += `## Completed Step ${i + 1}: ${step.title}\n\n`;
-      completeInfo += `<finding>\n${step.execution_res}\n</finding>\n\n`;
+      completeInfo += `<finding>\n${step.executionRes}\n</finding>\n\n`;
     });
   }
   const agentInput = {
@@ -221,7 +264,7 @@ async function executeAgentStep(
   });
   const resContent = (res as any).messages[(res as any).messages.length - 1]
     .content;
-  currentStep.execution_res = resContent;
+  currentStep.executionRes = resContent;
   console.log(res);
   return new Command({
     goto: "research_team",
@@ -232,6 +275,7 @@ async function executeAgentStep(
           name: agentName,
         }),
       ],
+      observations: [resContent],
     },
   });
 }
@@ -242,6 +286,7 @@ export async function reporterNode(
 ) {
   const cfg = Configuration.fromRunnableConfig(config);
   const currentPlan = state.currentPlan;
+  const observations = state.observations ?? [];
   const input = {
     messages: [
       new HumanMessage({
@@ -264,6 +309,18 @@ export async function reporterNode(
       name: "system",
     })
   );
+
+  if (observations.length > 0) {
+    for (const observation of observations) {
+      invokeMessages.push(
+        new HumanMessage({
+          content: `Below are some observations for the research task:\n\n${observation}`,
+          name: "observation",
+        })
+      );
+    }
+  }
+
   const res = await getLLm().invoke(invokeMessages);
   const resContent = (res as any).content;
   console.log("resContent", resContent);

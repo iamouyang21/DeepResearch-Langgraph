@@ -1,4 +1,5 @@
 import cookieParser from "cookie-parser";
+import cors from "cors";
 import dotenv from "dotenv";
 import express, { Express, NextFunction, Request, Response } from "express";
 import createError from "http-errors";
@@ -10,10 +11,7 @@ import chatRouter from "../routes/chat";
 dotenv.config();
 
 const app: Express = express();
-
-// view engine setup
-app.set("views", path.join(process.cwd(), "views"));
-app.set("view engine", "jade");
+const port = process.env.PORT || 3001;
 
 app.use(logger("dev"));
 app.use(express.json());
@@ -21,7 +19,9 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(process.cwd(), "public")));
 
-app.get("/api/chat/stream", chatRouter);
+app.use(cors());
+
+app.post("/api/chat/stream", chatRouter);
 
 // catch 404 and forward to error handler
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -37,6 +37,11 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
   // render the error page
   res.status(err.status || 500);
   res.render("error");
+});
+
+// Start server
+app.listen(port, () => {
+  console.log(`Server is running on port ${port}`);
 });
 
 export default app;

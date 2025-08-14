@@ -12,4 +12,7 @@ export const GraphAnnotation = Annotation.Root({
   locale: Annotation<string>,
   planIterations: Annotation<number>,
   finalReport: Annotation<string>,
+  observations: Annotation<string[]>({
+    reducer: (x, y) => x.concat(y),
+  }),
 });

@@ -45,3 +45,4 @@ credentials.json
 
 # LangGraph API
 .langgraph_api
+.cursor

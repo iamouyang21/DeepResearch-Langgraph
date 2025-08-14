@@ -1,15 +1,11 @@
 import type { RunnableConfig } from "@langchain/core/runnables";
+import { ReportStyle } from "./reportStyle";
 
 // Minimal Resource type used by configuration
 export interface Resource {
   id?: string;
   type?: string;
   metadata?: Record<string, unknown>;
-}
-
-// Report style enum (extend as needed)
-export enum ReportStyle {
-  ACADEMIC = "ACADEMIC",
 }
 
 /**

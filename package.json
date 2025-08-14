@@ -1,10 +1,9 @@
 {
-  "name": "langchain-express",
+  "name": "DeepResearch-Langgraph",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "nodemon --exec \"node --loader ts-node/esm --experimental-specifier-resolution=node\" bin/www.ts",
+    "dev": "nodemon --watch src --ext ts,json,md --ignore dist --ignore node_modules --exec \"npx ts-node src/server/app.ts\"",
     "start": "npx @langchain/langgraph-cli dev --port 2025 --config ./langgraph.json",
     "build": "tsc",
     "clean": "rm -rf dist"
@@ -16,13 +15,16 @@
     "@langchain/langgraph": "^0.4.3",
     "@langchain/openai": "^0.6.7",
     "@langchain/tavily": "^0.1.5",
+    "@types/nunjucks": "^3.2.6",
     "cookie-parser": "~1.4.4",
+    "cors": "^2.8.5",
     "debug": "~2.6.9",
     "express": "~4.16.1",
     "http-errors": "~1.6.3",
     "jade": "~1.11.0",
     "morgan": "~1.9.1",
     "mustache": "^4.2.0",
+    "nunjucks": "^3.2.4",
     "yaml": "^2.8.1",
     "zod": "^4.0.15"
   },
